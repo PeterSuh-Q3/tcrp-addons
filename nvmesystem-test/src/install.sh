@@ -1,36 +1,45 @@
 #!/usr/bin/env ash
-# Experimental: SA6400 7.4.1-90080 junior only. Does not patch DSM files.
-BB_DIR="/tmp/nvmesystem-test.$$"
-BB="$BB_DIR/busybox"
-SCEMD=/usr/syno/bin/scemd
+# Isolated SA6400 7.4.1-90080 test: simulate a crash, not a NULL access.
 LOG=/tmp/nvmesystem-test.log
-ORIGINAL=1a1a0cd4a9d2713e2a86c854993fbc416680943125f70f2a686712673e8769ee
-PATCHED=2bd307967714eaea8d2e5bae3a4e3a6abb8d4a146b8630ba4554727f1a039e70
-log() { echo "nvmesystem-test: $*" | tee -a "$LOG"; }
-if [ "$1" = late ]; then
+MARK=/tmp/nvmesystem-test-watcher.started
+STOP=/tmp/nvmesystem-test-watcher.stop
+log() { echo "nvmesystem-test: $*" >> "$LOG"; }
+
+if [ "${1:-}" = late ]; then
+  : > "$STOP"
   if [ -f "$LOG" ] && [ -d /tmpRoot/var/log ]; then cp -p "$LOG" /tmpRoot/var/log/nvmesystem-test.log; fi
   exit 0
 fi
-[ "$1" = early ] || exit 0
-[ -f ./busybox-static ] || { log 'ERROR: verifier unavailable'; exit 1; }
-mkdir -m 700 "$BB_DIR" || { log 'ERROR: verifier directory setup failed'; exit 1; }
-cp ./busybox-static "$BB" && chmod 700 "$BB" || { rm -rf "$BB_DIR"; log 'ERROR: verifier setup failed'; exit 1; }
-trap 'rm -rf "$BB_DIR"; [ -z "${tmp:-}" ] || rm -f "$tmp"' EXIT HUP INT TERM
+[ "${1:-}" = early ] || exit 0
 model=$(/bin/get_key_value /etc.defaults/synoinfo.conf unique 2>/dev/null)
 build=$(/bin/get_key_value /etc.defaults/VERSION buildnumber 2>/dev/null)
 [ "$model" = synology_epyc7002_sa6400 ] && [ "$build" = 90080 ] || { log "ERROR: unsupported model/build: $model/$build"; exit 1; }
-[ -f "$SCEMD" ] && [ ! -L "$SCEMD" ] || { log 'ERROR: missing or symlink scemd'; exit 1; }
-links=$("$BB" stat -c %h "$SCEMD") || exit 1
-[ "$links" = 1 ] || { log "ERROR: scemd has $links hard links"; exit 1; }
-hash=$("$BB" sha256sum "$SCEMD") || exit 1
-hash=${hash%% *}
-[ "$hash" = "$PATCHED" ] && { log "already patched sha256=$hash"; exit 0; }
-[ "$hash" = "$ORIGINAL" ] || { log "ERROR: unrecognized scemd sha256=$hash"; exit 1; }
-tmp="${SCEMD}.nvmesystem-test.$$"
-cp -p "$SCEMD" "$tmp" || { log 'ERROR: copy failed'; exit 1; }
-printf '\165' | "$BB" dd of="$tmp" bs=1 seek=397719 conv=notrunc 2>/dev/null || { log 'ERROR: patch write failed'; exit 1; }
-hash=$("$BB" sha256sum "$tmp") || exit 1
-hash=${hash%% *}
-[ "$hash" = "$PATCHED" ] || { log "ERROR: patched hash mismatch $hash"; exit 1; }
-mv -f "$tmp" "$SCEMD" || { log 'ERROR: activation failed'; exit 1; }
-log "applied scemd sha256=$hash (experimental NULL-path investigation)"
+[ -e "$MARK" ] && { log 'watcher already started; no second signal'; exit 0; }
+: > "$MARK" || exit 1
+log 'Starting one-shot SIGSEGV simulation; this is not a NULL dereference.'
+(
+  i=0
+  while [ "$i" -lt 120 ]; do
+    [ -e "$STOP" ] && { log 'Late stage reached; watcher stopped without signalling DSM scemd.'; exit 0; }
+    for proc in /proc/[0-9]*; do
+      [ -r "$proc/comm" ] || continue
+      IFS= read -r name < "$proc/comm" || continue
+      [ "$name" = scemd ] || continue
+      exe=$(readlink "$proc/exe" 2>/dev/null) || continue
+      [ "$exe" = /usr/syno/bin/scemd ] || continue
+      [ -e "$STOP" ] && exit 0
+      pid=${proc#/proc/}
+      log "Sending SIGSEGV to junior scemd pid=$pid exe=$exe; simulated crash, not NULL access."
+      if kill -s SEGV "$pid" 2>/dev/null; then
+        log "SIGSEGV sent to pid=$pid; delivery does not prove termination."
+      else
+        log "ERROR: could not send SIGSEGV to pid=$pid."
+      fi
+      exit 0
+    done
+    sleep 1
+    i=$((i + 1))
+  done
+  log 'No matching junior scemd found within 120 seconds; no signal sent.'
+) </dev/null >/dev/null 2>&1 &
+exit 0
