@@ -10,10 +10,12 @@
 # The kernel module installed by this script is a separate component
 # distributed under its applicable GPL-compatible license.
 #
-if [ -d "/exts/nvmesystem" ]; then
-  echo "nvmevolume is not required if nvmesystem exists!, Skip process!"
-  exit 0
-fi
+for addon in nvmesystem nvmesystem-test; do
+  if [ -d "/exts/${addon}" ]; then
+    echo "nvmevolume-onthefly: ${addon} is present; skipping duplicate library patch."
+    exit 0
+  fi
+done
 
 # | status      | Hexa value                    |
 # | original    | 803e 00b8 0100 0000 7520 488b | 7.1.X
