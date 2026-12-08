@@ -1,6 +1,7 @@
 #!/usr/bin/env ash
 # Experimental: SA6400 7.4.1-90080 junior only. Does not patch DSM files.
-BB="/tmp/nvmesystem-test-busybox.$$"
+BB_DIR="/tmp/nvmesystem-test.$$"
+BB="$BB_DIR/busybox"
 SCEMD=/usr/syno/bin/scemd
 LOG=/tmp/nvmesystem-test.log
 ORIGINAL=1a1a0cd4a9d2713e2a86c854993fbc416680943125f70f2a686712673e8769ee
@@ -12,8 +13,9 @@ if [ "$1" = late ]; then
 fi
 [ "$1" = early ] || exit 0
 [ -f ./busybox-static ] || { log 'ERROR: verifier unavailable'; exit 1; }
-cp ./busybox-static "$BB" && chmod 700 "$BB" || { rm -f "$BB"; log 'ERROR: verifier setup failed'; exit 1; }
-trap 'rm -f "$BB" "${tmp:-}"' EXIT HUP INT TERM
+mkdir -m 700 "$BB_DIR" || { log 'ERROR: verifier directory setup failed'; exit 1; }
+cp ./busybox-static "$BB" && chmod 700 "$BB" || { rm -rf "$BB_DIR"; log 'ERROR: verifier setup failed'; exit 1; }
+trap 'rm -rf "$BB_DIR"; [ -z "${tmp:-}" ] || rm -f "$tmp"' EXIT HUP INT TERM
 model=$(/bin/get_key_value /etc.defaults/synoinfo.conf unique 2>/dev/null)
 build=$(/bin/get_key_value /etc.defaults/VERSION buildnumber 2>/dev/null)
 [ "$model" = synology_epyc7002_sa6400 ] && [ "$build" = 90080 ] || { log "ERROR: unsupported model/build: $model/$build"; exit 1; }
