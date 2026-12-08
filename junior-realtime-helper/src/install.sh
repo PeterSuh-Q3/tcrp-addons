@@ -4,6 +4,50 @@
 # The late event stages a systemd service so DSM can track the monitor process.
 
 ADDON_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+
+# Temporary pilot: only a loader explicitly containing nvmesystem-test may
+# retry, and only after error 12. Never create arrays or alter superblocks.
+retry_test_md0() {
+    [ -d /exts/nvmesystem-test ] || return 0
+    grep -Fq 'Exit on error [12]' /var/log/junior_reason 2>/dev/null || return 0
+    [ "$(/bin/get_key_value /etc.defaults/synoinfo.conf unique 2>/dev/null)" = synology_epyc7002_sa6400 ] || return 0
+    [ "$(/bin/get_key_value /etc.defaults/VERSION buildnumber 2>/dev/null)" = 90080 ] || return 0
+    [ -r /usr/syno/share/get_installable_devices.sh ] || return 0
+    mkdir /tmp/junior-md0-retry.lock 2>/dev/null || return 0
+    ( trap '' HUP
+      . /usr/syno/share/get_installable_devices.sh
+      md0_active() {
+        state=$(cat /sys/block/md0/md/array_state 2>/dev/null) || return 1
+        case "$state" in clean|active|active-idle|readonly|read-auto) return 0 ;; *) return 1 ;; esac
+      }
+      count=1
+      while [ "$count" -le 5 ]; do
+        if md0_active; then
+          echo "md0 retry: md0 already active; no assembly attempted"
+          exit 0
+        fi
+        candidates=$(GetSortedExistingInstallableDevices 1 2>/dev/null)
+        set -- $candidates
+        metadata=
+        if [ "$#" -eq 1 ] && [ -b "$1" ]; then
+          metadata=$(/sbin/mdadm --examine --export "$1" 2>/dev/null) || metadata=
+        fi
+        if [ "$#" -eq 1 ] && printf '%s\n' "$metadata" | grep -qx 'MD_LEVEL=raid1' && printf '%s\n' "$metadata" | grep -qx 'MD_DEVICES=16'; then
+          echo "md0 retry: attempt $count of 5 with $1"
+          if /sbin/mdadm --assemble --run /dev/md0 "$1" && md0_active; then
+            echo 'md0 retry: assembled; original junior error remains and boot will not resume automatically'
+            exit 0
+          fi
+        else
+          echo "md0 retry: attempt $count of 5 skipped; expected one existing RAID member, found $#"
+        fi
+        [ "$count" -ge 5 ] || sleep 5
+        count=$((count + 1))
+      done
+      echo 'md0 retry: exhausted without confirmed assembly'
+    ) >>/tmp/junior-md0-retry.log 2>&1 </dev/null &
+}
+
 start_junior_monitor() {
     JUNIOR_REASON=/var/log/junior_reason
     junior_reason_match=0
@@ -20,6 +64,7 @@ start_junior_monitor() {
     fi
     [ "$junior_reason_match" -eq 1 ] || exit 0
     [ -x /linuxrc.syno ] || exit 0
+    retry_test_md0
 
     MONITOR_DIR=/exts/junior-realtime-helper
     [ -r "$MONITOR_DIR/selftest.sh" ] || MONITOR_DIR=$ADDON_DIR
