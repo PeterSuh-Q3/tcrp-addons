@@ -3,7 +3,19 @@
     {
       "name": "install.sh",
       "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/src/install.sh",
-      "sha256": "648b73268be878973e83aa818988a9b4c1225f4004498ba25995b878735b650f",
+      "sha256": "dbd99fd6b727f34641b8f0951d61b574c7c01fc44164b37aff4fac27a3fb2f64",
+      "packed": false
+    },
+    {
+      "name": "production-install.sh",
+      "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/src/install.sh",
+      "sha256": "8c48f7c72826fcdf80578c14dba123e50cf259d95e4230c459abd7b3efe19689",
+      "packed": false
+    },
+    {
+      "name": "nvmesystem.sh",
+      "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/src/nvmesystem.sh",
+      "sha256": "0df02a5853e6d286d70480fc82580f6a5ae85f159811ecf6958f80ce2324a1be",
       "packed": false
     },
     {
