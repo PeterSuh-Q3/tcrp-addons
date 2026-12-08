@@ -1,0 +1,7 @@
+# nvmesystem-test
+
+Experimental addon for an isolated, disposable SA6400 DSM 7.4.1-90080 VM. In the early phase it changes only the confirmed junior scemd branch byte. It checks the model, build and exact input and output SHA-256 values; an unrecognized file is not modified. It does not apply the production addon's synoinfo, DSM library, UI, or service changes. `nvmevolume-onthefly` remains independent. A test build can fail to boot or detect disks: use a VM snapshot and a recoverable loader.
+
+In `menu.sh test`, enable the existing nvmesystem menu option; the build uses this addon in its temporary extension manifest. Normal builds retain the normal addon selection. The addon logs to `/tmp/nvmesystem-test.log` during junior and copies it to `/var/log/nvmesystem-test.log` at late stage when the DSM root is mounted. A failed early script may not stop the whole boot; inspect the log and hash before interpreting results. Installation without an existing system may not reach late stage.
+
+The verifier in `src/busybox-static.tgz` is Alpine Linux 3.21 x86_64 `busybox-static-1.37.0-r15`, GPL-2.0-only, from the Alpine main repository. Binary SHA-256: `6b050e737560fbcd3e1b35c3455e31224068847aadba40792d3c41b2ac005876`. Source and Alpine build instructions: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.21-stable/main/busybox and https://busybox.net/source.html . Archive is unpacked by ext-manager preserving executable mode.
