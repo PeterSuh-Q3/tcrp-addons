@@ -3,14 +3,14 @@
     {
       "name": "install.sh",
       "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/src/install.sh",
-      "sha256": "74d93ac319acb5858edbf296e8a59f8e52dd49a0240487f32553122e0bccfe42",
+      "sha256": "e4984bd4900ff231643ab0b51b4838b3710ea815a4d0f170893dcae51a528ac9",
       "packed": false
     },
     {
-      "name": "busybox-static.tgz",
-      "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/src/busybox-static.tgz",
-      "sha256": "2a0ff4860cb16bb6e157faf426004ae836a16ffe28c9f2ba8f776be049580f29",
-      "packed": true
+      "name": "busybox-static",
+      "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/src/busybox-static",
+      "sha256": "6b050e737560fbcd3e1b35c3455e31224068847aadba40792d3c41b2ac005876",
+      "packed": false
     }
   ],
   "scripts": {
