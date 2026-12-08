@@ -25,6 +25,27 @@ RR `rr-addons` main 커밋 `cf9af1553df17220fc2737ba95d897c15b9020a8`의 [nvmesy
 - RR 릴리즈에서 nvmesystem·nvmevolume 풀 생성 문제 대응 이력이 있으나, 해당 변경의 정확한 영향과 현행 코드 적용 여부는 추후 커밋 대조가 필요하다. [RR 25.5.8 변경 이력](https://newreleases.io/project/github/RROrg/rr/release/25.5.8).
 - 별도 참고: [ARC 26.11.29](https://github.com/AuxXxilium/arc-addons/releases/tag/26.11.29)는 PAS7700에서 두 애드온을 제외하고 패턴 의미 변경 위험을 보고한다. RR과 다른 프로젝트의 보고이며 MSHELL에서 재검증 전 확정 사실로 취급하지 않는다.
 
+## jim3ma 원천 자료와 SA6400 정적 분석: 2026-12-08
+
+- [jim3ma의 조사](https://blog.jim.plus/blog/post/jim/synology-installation-with-nvme-disks-only)는 SA6400 가상 환경에서 NVMe 두 장으로 DSM을 설치하는 과정을 설명한다. ramdisk `scemd`의 디스크 종류 검사, `linuxrc.syno.impl`의 `WithInternal` 검사, 설치된 DSM의 `SLIBDiskInfoEnumToCache`, Storage Manager의 캐시 트레이 조건을 각각 수정했다. 현재 애드온은 해당 글을 출처로 명시하지만 모든 빌드의 패턴을 jim3ma가 작성했는지는 확인되지 않았다.
+- [jim3ma의 ARPL 패치 데이터베이스](https://github.com/jim3ma/arpl-addons/blob/epyc7002-sa6400/patches/all/addons/patches/db.yaml)는 빌드별 해시와 바이트를 기록한다. SA6400 69057 Update 1의 `scemd` 치환 `4584ed74b7488b4c24083b01` → `4584ed75b7488b4c24083b01`은 현재 애드온의 한 패턴과 같다. 데이터베이스의 해시는 32자리이나 알고리즘은 명시되어 있지 않다.
+- 애드온은 원문의 `WithInternal=0`을 직접 바꾸지 않고 `support_ssd_cache=no`로 해당 검사 진입 조건을 바꾸려 한다. 기존 키가 없으면 `sed`는 추가하지 않는다. 두 방법은 영향 범위가 다르므로 동등하다고 가정하지 않는다. UI 치환은 해당 표현에서 같은 논리 효과를 내지만 `storagepanel.service` 파일이 있으면 건너뛴다.
+
+### 확보한 파일과 분석 범위
+
+- 주니어 SA6400 DSM 7.4.1-90080 기본 빌드의 `/usr/syno/bin/scemd`: 1,534,849바이트, SHA-256 `1a1a0cd4a9d2713e2a86c854993fbc416680943125f70f2a686712673e8769ee`. 로컬 복사본에서 원본 패턴이 `0x61194`에 한 번 있고 치환 후 패턴은 없다. 이 패턴에 한해 미적용 상태이며 파일 전체가 순정인지는 원본 initrd와 대조해야 한다.
+- 같은 시험 환경의 설치된 SA6400 DSM 7.4.1-90080 Update 2에서 `libhwcontrol.so.1`과 기존 `.bak`을 확보했다. 둘 다 1,277,193바이트이며 SHA-256은 각각 `d854371860bbd149718b74c96c4afc3e892ff6df98d4ad71bc6f358839d550ff`, `d49eb6566a4fead723a6f01325ac9a7d62484eea21e08bf3cf80e3f3cc2cdfcc`다. 두 파일은 두 바이트만 다르며 `.bak`의 순정 여부는 같은 Update 2 패키지와 비교해야 한다. 기존 파일에는 별도 `nvmevolume-onthefly` 패턴과 일치하는 변경이 존재한다. 실제 실행 주체는 로그로 확인되지 않았다.
+- 두 라이브러리 모두 현행 `nvmesystem`의 원본 패턴 `0f95c00fb6c0488b94240810`과 `8944240c8b44240809e84409`이 각각 한 번 존재하며, 대응하는 치환 후 패턴은 없다. 따라서 이 두 치환은 확보한 파일에 적용되지 않았다.
+- `scemd`의 `0x61197`은 `je`를 `jne`로 바꾸는 지점이다. 원래는 플래그가 0이면 반환된 디스크 종류가 10인지 검사하고, 0이 아니면 요청된 종류와 비교한다. 치환은 이 두 경로를 반대로 선택한다. 주변 구조는 jim3ma가 설명한 `SYNODiskPathGlobAndPortCheck` 의사코드와 부합하지만 이 바이너리에서 함수명은 독립적으로 확인되지 않았다. 모든 호출자의 인자와 전체 영향도 미확인이다.
+- Update 2 라이브러리의 동적 심볼 테이블에서 `SLIBDiskInfoEnumToCache`는 `0x4a2d0`부터 480바이트다. `0x4a37c`의 `or eax, ebp`는 종류 1 열거 결과를 다른 종류의 결과와 합쳐 음수 여부를 검사한다. 이를 NOP로 바꾸면 종류 1의 결과가 이 오류 판정에서 제외된다. 다른 종류의 오류는 계속 검사한다. 이는 jim3ma가 설명한 검사 우회와 부합한다.
+- 동적 심볼 `SYNODiskIsSynology`는 `0x4c810`부터 199바이트이며 `0x4c880`의 `setne` → `sete`가 그 안에 있다. 이 경로는 디스크 이름 처리 후 `SYNODiskConfigVendorMatch`에 `Synology` 문자열을 전달하고, 반환값이 0이 아닌지 판단해 반환한다. 치환은 그 정상 비교 결과를 반전한다. NULL 입력 등 다른 경로는 별도로 존재하므로 모든 입력에 대한 결과를 단정하지 않는다. 이 치환은 디스크 열거 오류 검사 우회와 별개다.
+- 위 결과는 정적 분석이며 설치·풀 생성·재부팅의 성공이나 안전성을 입증하지 않는다. 주니어 기본 빌드와 DSM Update 2는 서로 다른 출처로 취급한다. 바이너리는 저장소에 커밋하지 않는다.
+
+### 시험 환경의 별도 DT 관찰
+
+- 설치 전 주니어에서 SATA 장치 두 개의 실제 PCI 경로와 ATA 포트 0·1이 `/etc/model.dts`의 슬롯 정의와 일치하지 않았고 `synodiskport -portcheck`는 둘 다 `UNKNOWN`을 반환했다. 설치 가능 디스크 목록은 비어 있었다. 이는 해당 시험 환경의 DT 문제를 지지하는 관찰이며 NVMe 패치 실패의 원인으로 일반화하지 않는다.
+- `disks.sh`는 `/addons/model.dts`가 있으면 이를 복사하고 자동 생성 분기를 건너뛴다. 당시 복사된 정의에는 실제 포트 0·1이 없었다. 로더 디스크와 설치 대상 디스크의 역할을 확인한 뒤 별도로 검증한다.
+
 ## 조사 및 증거 수집
 
 1. 증상별로 설치 56% 실패, md0/md1 구성, 풀 생성, 재부팅 후 조립, UI 표시 문제를 구분한다. 모델·플랫폼·DT 여부·DSM 빌드/업데이트·드라이브 개수·컨트롤러·애드온·설치/업데이트 경로를 기록한다. 개인정보와 일련번호는 제거한다.
@@ -51,7 +72,7 @@ RR `rr-addons` main 커밋 `cf9af1553df17220fc2737ba95d897c15b9020a8`의 [nvmesy
 
 ## 미결 사항
 
-- 우선 조사할 모델·정확한 DSM 빌드와 실패 로그 및 재현 가능한 복제 환경 확보.
-- DS923+ 공식 지원이 시스템 파티션 설치를 포함하는지, 데이터 풀만인지 공식 문서와 실측으로 구분.
+- SA6400 90080 기본 주니어와 Update 2 라이브러리의 출처를 해당 원본 패키지와 대조하고, 같은 빌드의 패치 전후 제어 흐름과 함수 경계를 확인.
+- DS923+ 공식 지원은 데이터 풀과 DSM 설치를 구분해 실측. Synology 공식 안내는 DSM 설치에 M.2가 아닌 드라이브가 최소 한 개 필요하다고 명시한다: [공식 문서](https://kb.synology.com/en-us/DSM/tutorial/Which_models_support_M_2_SSD_storage_pool).
 - 특정 모델에서 애드온 없이 NVMe 시스템 및 풀 구성이 가능한지 확인하고 불필요한 패치를 제거할 수 있는지 검토.
 - 바이너리 직접 패치 대신 지원되는 설정·공식 인터페이스로 해결 가능한 경로가 있는지 조사.
