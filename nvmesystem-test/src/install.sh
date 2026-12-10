@@ -11,16 +11,35 @@ log() { echo "nvmesystem-test: $*" | tee -a "$LOG"; }
 install_raid_observer() {
   target=/usr/syno/share/assemble_system_raid.sh
   saved=${target}.ms-observe-original
-  [ -f ./raid-observe.sh ] && [ -f "$target" ] && [ ! -L "$target" ] || { log 'ERROR: md0 observer prerequisites unavailable'; return 1; }
+  helper=/usr/syno/share/get_installable_devices.sh
+  helper_saved=${helper}.ms-observe-original
+  [ -f ./raid-observe.sh ] && [ -f ./trace-command.sh ] && [ -f "$target" ] && [ ! -L "$target" ] && [ -f "$helper" ] && [ ! -L "$helper" ] || { log 'ERROR: md0 observer prerequisites unavailable'; return 1; }
   if [ -f "$saved" ]; then
-    log 'md0 observer already installed'
-    return 0
+    [ -f "$helper_saved" ] && { log 'md0 observer already installed'; return 0; }
+    log 'ERROR: incomplete observer installation'
+    return 1
   fi
   grep -q 'GetSortedExistingInstallableDevices' "$target" || { log 'ERROR: unrecognized md0 assembler'; return 1; }
-  cp -p "$target" "$saved" || return 1
+  [ ! -e "$helper_saved" ] || { log 'ERROR: stale discovery helper backup'; return 1; }
+  cp -p "$helper" "$helper_saved" || return 1
+  tmp_helper="${helper}.ms-observe.$$"
+  cp -p "$helper" "$tmp_helper" || { rm -f "$helper_saved"; return 1; }
+  if ! awk '
+    { a += gsub("/usr/syno/bin/synodiskport -installable_disk_list", "/bin/sh /exts/nvmesystem-test/trace-command.sh synodiskport -installable_disk_list");
+      b += gsub("/usr/syno/bin/synodiskport -portcheck", "/bin/sh /exts/nvmesystem-test/trace-command.sh synodiskport -portcheck");
+      c += gsub("/usr/syno/bin/synodiskport -part_name_get", "/bin/sh /exts/nvmesystem-test/trace-command.sh synodiskport -part_name_get");
+      d += gsub("/usr/syno/bin/synocheckpartition", "/bin/sh /exts/nvmesystem-test/trace-command.sh synocheckpartition"); print }
+    END { if (a != 1 || b != 1 || c != 1 || d != 1) exit 1 }
+  ' "$helper_saved" >"$tmp_helper" || ! /bin/sh -n "$tmp_helper"; then
+    rm -f "$tmp_helper" "$helper_saved"
+    log 'ERROR: unsupported discovery helper layout; no changes made'
+    return 1
+  fi
+  cp -p "$target" "$saved" || { rm -f "$tmp_helper" "$helper_saved"; return 1; }
   tmp_observer="${target}.ms-observe.$$"
-  if ! cp ./raid-observe.sh "$tmp_observer" || ! chmod 755 "$tmp_observer" || ! mv -f "$tmp_observer" "$target"; then
-    rm -f "$tmp_observer" "$saved"
+  if ! cp ./raid-observe.sh "$tmp_observer" || ! chmod 755 "$tmp_observer" || ! mv -f "$tmp_helper" "$helper" || ! mv -f "$tmp_observer" "$target"; then
+    [ ! -f "$helper_saved" ] || cp -p "$helper_saved" "$helper"
+    rm -f "$tmp_observer" "$tmp_helper" "$saved" "$helper_saved"
     log 'ERROR: md0 observer setup failed; original assembler retained'
     return 1
   fi

@@ -34,17 +34,6 @@ snapshot() {
     [ -e "/sys/class/block/$name" ] || log "partition=$name sys=absent dev=present"
   done
 }
-candidate_snapshot() {
-  # Only after the assembler: the discovery commands can trigger a rescan.
-  if [ -r /usr/syno/share/get_installable_devices.sh ]; then
-    log 'post_assembly_candidate_probe=start'
-    snapshot probe_before
-    candidates=$("$BB" timeout 3 /bin/sh -c '. /usr/syno/share/get_installable_devices.sh; GetSortedExistingInstallableDevices 1' 2>/dev/null)
-    probe_rc=$?
-    log "post_assembly_candidate_probe=end rc=$probe_rc md0_candidates=[$candidates]"
-    snapshot probe_after
-  fi
-}
 [ -x "$BB" ] || { echo 'NVME-OBS: static BusyBox unavailable; invoking original assembler without diagnostics'; exec /bin/sh "$ORIG" "$@"; }
 snapshot before
 (
@@ -62,13 +51,12 @@ snapshot before
   done
 ) &
 observer=$!
-/bin/sh "$ORIG" "$@"
+NVME_OBS_TRACE=1 /bin/sh "$ORIG" "$@"
 result=$?
 log "assembler_exit=$result"
 snapshot after
 while IFS= read -r line; do log "mdstat=$line"; done </proc/mdstat
 [ "$result" -ne 0 ] || kill "$observer" 2>/dev/null || :
 wait "$observer" 2>/dev/null || :
-[ "$result" -eq 0 ] || candidate_snapshot
 log 'observation complete; successful assembly is not assumed from exit code alone'
 exit "$result"

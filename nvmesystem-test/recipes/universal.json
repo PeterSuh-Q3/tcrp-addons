@@ -3,13 +3,19 @@
     {
       "name": "install.sh",
       "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/src/install.sh",
-      "sha256": "8d5ff3345a89c00ecf206e005ebb651d6bee75de0afb96a0eb82ae3908ad6b37",
+      "sha256": "d651b59d1609195a53213ce244421d9838dc2a095700957e52769ed32d01fb62",
       "packed": false
     },
     {
       "name": "raid-observe.sh",
       "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/src/raid-observe.sh",
-      "sha256": "eb0da351cb5c4778613a06a2c2f9ee726dbf19e2859f0c5ddeddc5630fd528a8",
+      "sha256": "82ba117d82b563377f9556faf07b3fbd6ed18f35df7748254dc1fe599ac9422c",
+      "packed": false
+    },
+    {
+      "name": "trace-command.sh",
+      "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/src/trace-command.sh",
+      "sha256": "84c6bdad965bd9c1b6a90a007681d064753a98d11040ef2dbcbbb63bf019f19d",
       "packed": false
     },
     {
