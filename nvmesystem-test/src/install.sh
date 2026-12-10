@@ -8,6 +8,24 @@ ORIGINAL=1a1a0cd4a9d2713e2a86c854993fbc416680943125f70f2a686712673e8769ee
 PRODUCTION=2bd307967714eaea8d2e5bae3a4e3a6abb8d4a146b8630ba4554727f1a039e70
 PATCHED=bce0fb64a9c08be2b3eed8335a2e9bc715faa69ad747ce03b1e6f61c1d017635
 log() { echo "nvmesystem-test: $*" | tee -a "$LOG"; }
+install_raid_observer() {
+  target=/usr/syno/share/assemble_system_raid.sh
+  saved=${target}.ms-observe-original
+  [ -f ./raid-observe.sh ] && [ -f "$target" ] && [ ! -L "$target" ] || { log 'ERROR: md0 observer prerequisites unavailable'; return 1; }
+  if [ -f "$saved" ]; then
+    log 'md0 observer already installed'
+    return 0
+  fi
+  grep -q 'GetSortedExistingInstallableDevices' "$target" || { log 'ERROR: unrecognized md0 assembler'; return 1; }
+  cp -p "$target" "$saved" || return 1
+  tmp_observer="${target}.ms-observe.$$"
+  if ! cp ./raid-observe.sh "$tmp_observer" || ! chmod 755 "$tmp_observer" || ! mv -f "$tmp_observer" "$target"; then
+    rm -f "$tmp_observer" "$saved"
+    log 'ERROR: md0 observer setup failed; original assembler retained'
+    return 1
+  fi
+  log 'md0 observer installed; original assembler retained'
+}
 if [ "$1" = late ]; then
   if [ -f "$LOG" ] && [ -d /tmpRoot/var/log ]; then cp -p "$LOG" /tmpRoot/var/log/nvmesystem-test.log; fi
   exec /bin/sh ./production-install.sh "$@"
@@ -29,7 +47,15 @@ hash=${hash%% *}
 /bin/sh ./production-install.sh early || { log 'ERROR: production early stage failed'; exit 1; }
 hash=$("$BB" sha256sum "$SCEMD") || exit 1
 hash=${hash%% *}
-[ "$hash" = "$PATCHED" ] && { log "already patched sha256=$hash"; exit 0; }
+case " $(cat /proc/cmdline) " in
+  *' nvme_observe_original=1 '*)
+    [ "$hash" = "$PRODUCTION" ] || { log 'ERROR: production comparison requires the production scemd hash'; exit 1; }
+    log "comparison=production scemd_sha256=$hash"
+    install_raid_observer
+    exit $?
+    ;;
+esac
+[ "$hash" = "$PATCHED" ] && { log "already patched sha256=$hash"; install_raid_observer; exit $?; }
 [ "$hash" = "$PRODUCTION" ] || { log "ERROR: unexpected scemd after production early stage sha256=$hash"; exit 1; }
 tmp="${SCEMD}.nvmesystem-test.$$"
 cp -p "$SCEMD" "$tmp" || { log 'ERROR: copy failed'; exit 1; }
@@ -39,4 +65,5 @@ hash=$("$BB" sha256sum "$tmp") || exit 1
 hash=${hash%% *}
 [ "$hash" = "$PATCHED" ] || { log "ERROR: patched hash mismatch $hash"; exit 1; }
 mv -f "$tmp" "$SCEMD" || { log 'ERROR: activation failed'; exit 1; }
-log "applied scemd sha256=$hash (experimental NULL guard; runtime unverified)"
+log "comparison=guarded scemd_sha256=$hash (experimental NULL guard; runtime unverified)"
+install_raid_observer
