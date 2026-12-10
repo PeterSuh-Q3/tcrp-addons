@@ -47,6 +47,30 @@ install_raid_observer() {
 }
 if [ "$1" = late ]; then
   if [ -f "$LOG" ] && [ -d /tmpRoot/var/log ]; then cp -p "$LOG" /tmpRoot/var/log/nvmesystem-test.log; fi
+  # The observer log lives in the junior ramdisk, which disappears after
+  # switch_root. Copy it only after the observer has finished and before the
+  # production late handler takes over. Diagnostics must not block DSM boot.
+  observer_log=/var/log/nvme-md0-observe.log
+  observer_dest=/tmpRoot/var/log/nvme-md0-observe.log
+  observer_tmp="${observer_dest}.tmp.$$"
+  if [ -f "$observer_log" ] && [ ! -L "$observer_log" ] && [ -d /tmpRoot/var/log ]; then
+    if [ -e "$observer_tmp" ] || [ -L "$observer_tmp" ]; then
+      echo 'nvmesystem-test: WARNING: diagnostic temporary path already exists; DSM log may be from an earlier boot' >&2
+    elif (umask 077; cp "$observer_log" "$observer_tmp") &&
+       chmod 600 "$observer_tmp" &&
+       observer_source_hash=$(./busybox-static sha256sum "$observer_log") &&
+       observer_copy_hash=$(./busybox-static sha256sum "$observer_tmp") &&
+       [ -n "${observer_source_hash%% *}" ] &&
+       [ "${observer_source_hash%% *}" = "${observer_copy_hash%% *}" ] &&
+       mv -f "$observer_tmp" "$observer_dest"; then
+      echo 'nvmesystem-test: junior md0 diagnostic log copied and verified for DSM'
+    else
+      rm -f "$observer_tmp"
+      echo 'nvmesystem-test: WARNING: unable to copy or verify junior md0 diagnostic log; DSM log may be from an earlier boot' >&2
+    fi
+  else
+    echo 'nvmesystem-test: WARNING: junior md0 diagnostic log unavailable; DSM log may be from an earlier boot' >&2
+  fi
   exec /bin/sh ./production-install.sh "$@"
 fi
 [ "$1" = early ] || exec /bin/sh ./production-install.sh "$@"
