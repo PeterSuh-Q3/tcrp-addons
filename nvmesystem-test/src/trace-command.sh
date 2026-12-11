@@ -44,6 +44,7 @@ wait_for_partition() {
   partition=${disk}p1
   attempts=0
   stable=0
+  previous_dev=
   emit "phase=wait-start partition=$partition limit=5s"
   while [ "$attempts" -lt 25 ]; do
     sysdev=$(cat "/sys/class/block/$partition/dev" 2>/dev/null) || sysdev=
@@ -55,13 +56,20 @@ wait_for_partition() {
       esac
     fi
     if [ -n "$ndev" ] && [ "$sysdev" = "$ndev" ]; then
-      stable=$((stable + 1))
+      if [ "$ndev" = "$previous_dev" ]; then
+        stable=$((stable + 1))
+      else
+        [ -z "$previous_dev" ] || emit "phase=wait-change partition=$partition previous=$previous_dev current=$ndev"
+        stable=1
+      fi
+      previous_dev=$ndev
       if [ "$stable" -ge 2 ]; then
         emit "phase=wait-ready partition=$partition dev=$ndev attempts=$attempts"
         return 0
       fi
     else
       stable=0
+      previous_dev=
     fi
     "$BB" sleep 0.2 || break
     attempts=$((attempts + 1))
