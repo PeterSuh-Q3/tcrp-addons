@@ -1,5 +1,5 @@
 #!/usr/bin/env ash
-# Experimental SA6400 7.4.1-90080: production addon plus scemd NULL guard.
+# SA6400 NULL-guard experiment; kernel 4 models use production scemd plus diagnostics.
 BB_DIR="/tmp/nvmesystem-test.$$"
 BB="$BB_DIR/busybox"
 SCEMD=/usr/syno/bin/scemd
@@ -80,6 +80,19 @@ cp ./busybox-static "$BB" && chmod 700 "$BB" || { rm -rf "$BB_DIR"; log 'ERROR: 
 trap 'rm -rf "$BB_DIR"; [ -z "${tmp:-}" ] || rm -f "$tmp"' EXIT HUP INT TERM
 model=$(/bin/get_key_value /etc.defaults/synoinfo.conf unique 2>/dev/null)
 build=$(/bin/get_key_value /etc.defaults/VERSION buildnumber 2>/dev/null)
+case "$model" in
+  synology_apollolake_918+|synology_geminilake_920+|synology_broadwellnk_3622xs+)
+    [ -f "$SCEMD" ] && [ ! -L "$SCEMD" ] || { log 'ERROR: missing or symlink scemd'; exit 1; }
+    original_hash=$("$BB" sha256sum "$SCEMD") || exit 1
+    cp -p "$SCEMD" /tmp/nvmesystem-test-original-scemd || { log 'ERROR: cannot preserve original scemd'; exit 1; }
+    log "kernel4 baseline model=$model build=$build original_scemd_sha256=${original_hash%% *}; NULL guard not applied"
+    NVME_SYSTEM_TEST=1 /bin/sh ./production-install.sh early || { log 'ERROR: production early stage failed'; exit 1; }
+    patched_hash=$("$BB" sha256sum "$SCEMD") || exit 1
+    log "kernel4 production_scemd_sha256=${patched_hash%% *}; original scemd saved under /tmp"
+    install_raid_observer || log 'WARNING: unsupported md0 helper layout; diagnostics and wait not installed'
+    exit 0
+    ;;
+esac
 [ "$model" = synology_epyc7002_sa6400 ] && [ "$build" = 90080 ] || { log "ERROR: unsupported model/build: $model/$build"; exit 1; }
 [ -f "$SCEMD" ] && [ ! -L "$SCEMD" ] || { log 'ERROR: missing or symlink scemd'; exit 1; }
 links=$("$BB" stat -c %h "$SCEMD") || exit 1
@@ -87,7 +100,7 @@ links=$("$BB" stat -c %h "$SCEMD") || exit 1
 hash=$("$BB" sha256sum "$SCEMD") || exit 1
 hash=${hash%% *}
 [ "$hash" = "$ORIGINAL" ] || [ "$hash" = "$PRODUCTION" ] || [ "$hash" = "$PATCHED" ] || { log "ERROR: unrecognized scemd sha256=$hash"; exit 1; }
-/bin/sh ./production-install.sh early || { log 'ERROR: production early stage failed'; exit 1; }
+NVME_SYSTEM_TEST=1 /bin/sh ./production-install.sh early || { log 'ERROR: production early stage failed'; exit 1; }
 hash=$("$BB" sha256sum "$SCEMD") || exit 1
 hash=${hash%% *}
 case " $(cat /proc/cmdline) " in

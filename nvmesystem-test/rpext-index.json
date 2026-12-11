@@ -2,11 +2,20 @@
   "id": "nvmesystem-test",
   "info": {
     "name": "NVMe system experimental",
-    "description": "SA6400 90080 scemd branch experiment",
+    "description": "NVMe system boot diagnostics and platform-specific scemd experiment",
     "help_url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/README.md"
   },
   "releases": {
-    "epyc7002_74_51055": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json"
+    "epyc7002_74_51055": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json",
+    "apollolake_4459": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json",
+    "apollolake_44180": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json",
+    "apollolake_44302": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json",
+    "geminilake_4459": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json",
+    "geminilake_44180": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json",
+    "geminilake_44302": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json",
+    "broadwellnk_4459": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json",
+    "broadwellnk_44180": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json",
+    "broadwellnk_44302": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/recipes/universal.json"
   },
   "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/rpext-index.json"
 }
