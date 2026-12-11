@@ -1,5 +1,5 @@
 #!/usr/bin/env ash
-# SA6400 NULL-guard experiment; kernel 4 models use production scemd plus diagnostics.
+# Exact SA6400 and DS3622xs+ scemd NULL-guard experiments; other kernel 4 models use baseline diagnostics.
 BB_DIR="/tmp/nvmesystem-test.$$"
 BB="$BB_DIR/busybox"
 SCEMD=/usr/syno/bin/scemd
@@ -85,10 +85,30 @@ case "$model" in
     [ -f "$SCEMD" ] && [ ! -L "$SCEMD" ] || { log 'ERROR: missing or symlink scemd'; exit 1; }
     original_hash=$("$BB" sha256sum "$SCEMD") || exit 1
     cp -p "$SCEMD" /tmp/nvmesystem-test-original-scemd || { log 'ERROR: cannot preserve original scemd'; exit 1; }
-    log "kernel4 baseline model=$model build=$build original_scemd_sha256=${original_hash%% *}; NULL guard not applied"
+    log "kernel4 baseline model=$model build=$build original_scemd_sha256=${original_hash%% *}"
     NVME_SYSTEM_TEST=1 /bin/sh ./production-install.sh early || { log 'ERROR: production early stage failed'; exit 1; }
     patched_hash=$("$BB" sha256sum "$SCEMD") || exit 1
     log "kernel4 production_scemd_sha256=${patched_hash%% *}; original scemd saved under /tmp"
+    if [ "$model" = 'synology_broadwellnk_3622xs+' ] && [ "$build" = 90080 ] &&
+       [ "${original_hash%% *}" = 66179d16b22b4bee032226c8dce7e95d2ee510131e68adb69d600e9b4c0d3588 ] &&
+       [ "${patched_hash%% *}" = 7c97f32dc000bca0e8ba30d90ed661e2546cdba76d4a7d148f51b58ffe434c55 ]; then
+      case " $(cat /proc/cmdline) " in
+        *' nvme_observe_original=1 '*) log 'comparison=production DS3622xs+ 90080; NULL guard not applied' ;;
+        *)
+          [ "$("$BB" stat -c %h "$SCEMD")" = 1 ] || { log 'ERROR: scemd has multiple hard links'; exit 1; }
+          tmp="${SCEMD}.nvmesystem-test.$$"
+          cp -p "$SCEMD" "$tmp" || { log 'ERROR: copy failed'; exit 1; }
+          printf '\105\204\355\165\016\110\213\114\044\010\343\007\073\001\351\365\112\374\377\351\240\112\374\377' | "$BB" dd of="$tmp" bs=1 seek=680456 conv=notrunc 2>/dev/null || { log 'ERROR: guard write failed'; exit 1; }
+          printf '\351\377\264\003\000' | "$BB" dd of="$tmp" bs=1 seek=437508 conv=notrunc 2>/dev/null || { log 'ERROR: branch write failed'; exit 1; }
+          guarded_hash=$("$BB" sha256sum "$tmp") || exit 1
+          [ "${guarded_hash%% *}" = 1dd6531520db1f06aa4647e5538a94dae8dd9b28a206b6865c975bae76a32e22 ] || { log 'ERROR: DS3622xs+ guarded hash mismatch'; exit 1; }
+          mv -f "$tmp" "$SCEMD" || { log 'ERROR: activation failed'; exit 1; }
+          log "comparison=guarded DS3622xs+ 90080 scemd_sha256=${guarded_hash%% *}; experimental NULL guard"
+          ;;
+      esac
+    else
+      log 'comparison=kernel4-baseline; no matching validated NULL guard'
+    fi
     install_raid_observer || log 'WARNING: unsupported md0 helper layout; diagnostics and wait not installed'
     exit 0
     ;;
