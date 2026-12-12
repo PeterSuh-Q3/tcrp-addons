@@ -1,0 +1,58 @@
+name: Build nvmesystem scemd-guard
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check production and test sources match
+        run: |
+          set -euo pipefail
+          cmp nvmesystem/src/scemd-guard.c nvmesystem-test/src/scemd-guard.c
+
+      - name: Build static x86-64 helper
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          sh nvmesystem/build-scemd-guard.sh | tee dist/build.log
+          built=$(sed -n 's/^Built: //p' dist/build.log)
+          test -n "$built"
+          test -f "$built"
+          install -m 0755 "$built" dist/scemd-guard
+
+      - name: Verify helper and record checksum
+        run: |
+          set -euo pipefail
+          readelf -h dist/scemd-guard | grep -q 'Advanced Micro Devices X86-64'
+          if readelf -l dist/scemd-guard | grep -q 'INTERP'; then
+            echo 'Unexpected dynamic interpreter' >&2
+            exit 1
+          fi
+          if readelf -d dist/scemd-guard 2>/dev/null | grep -q '(NEEDED)'; then
+            echo 'Unexpected shared-library dependency' >&2
+            exit 1
+          fi
+          if dist/scemd-guard >dist/smoke.log 2>&1; then
+            echo 'Helper unexpectedly accepted missing arguments' >&2
+            exit 1
+          fi
+          grep -qi 'usage' dist/smoke.log
+          (cd dist && sha256sum scemd-guard > scemd-guard.sha256)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nvmesystem-scemd-guard-x86-64
+          path: |
+            dist/scemd-guard
+            dist/scemd-guard.sha256
+            dist/build.log
+            dist/smoke.log
+          if-no-files-found: error
+          retention-days: 14
