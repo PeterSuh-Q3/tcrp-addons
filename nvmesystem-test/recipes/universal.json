@@ -27,7 +27,7 @@
     {
       "name": "production-install.sh",
       "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/src/install.sh",
-      "sha256": "8c48f7c72826fcdf80578c14dba123e50cf259d95e4230c459abd7b3efe19689",
+      "sha256": "1bd9a9a486e7aea43c873081d642395d98fbd7c58d19569c861ecf8de917ad63",
       "packed": false
     },
     {

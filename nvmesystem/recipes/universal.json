@@ -3,9 +3,16 @@
     {
       "name": "install.sh",
       "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/src/install.sh",
-      "sha256": "8c48f7c72826fcdf80578c14dba123e50cf259d95e4230c459abd7b3efe19689",
+      "sha256": "1bd9a9a486e7aea43c873081d642395d98fbd7c58d19569c861ecf8de917ad63",
       "packed": false
     },
+    { "name": "stability.sh", "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/src/stability.sh", "sha256": "d9deaf08ba7da01e454288e1899b5badfcc13ac574cce0bdb38f2cf4d441545e", "packed": false },
+    { "name": "md0-wait.sh", "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/src/md0-wait.sh", "sha256": "0d7b2d8a31c2695643186cf57987e805c907901e78392eb804bc81bb6b55a2f4", "packed": false },
+    { "name": "md0-assembler.sh", "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/src/md0-assembler.sh", "sha256": "6b80fb86dd05c1a2b9fde4200ec34fc8703debb85dbcb0d63f436d6e283d652a", "packed": false },
+    { "name": "scemd-guard", "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/src/scemd-guard", "sha256": "5bdec13b25e12c509f777986cfdacd847144f9fee25cc447d2bcdc60c58f3060", "packed": false },
+    { "name": "busybox-static", "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/src/busybox-static", "sha256": "6b050e737560fbcd3e1b35c3455e31224068847aadba40792d3c41b2ac005876", "packed": false },
+    { "name": "THIRD-PARTY-NOTICES.md", "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/THIRD-PARTY-NOTICES.md", "sha256": "658209109a3c766655db1cf4350f7a15b9aaf21096966b62eeb790b52bf9be0e", "packed": false },
+    { "name": "BUSYBOX-GPL-2.0.txt", "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/BUSYBOX-GPL-2.0.txt", "sha256": "32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670", "packed": false },
     {
       "name": "nvmesystem.sh",
       "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem/src/nvmesystem.sh",

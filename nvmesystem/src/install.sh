@@ -30,6 +30,31 @@
 #   exit 0
 # fi
 
+# DSM 7 receives this static applet from acovermissingbin during on_early.
+# DSM 6's separate usr6.tgz instead supplies /usr/sbin/xxd.
+major_version=$(sed -n 's/^majorversion="\{0,1\}\([0-9][0-9]*\)"\{0,1\}.*/\1/p' /etc.defaults/VERSION 2>/dev/null | head -n 1)
+xxd_tool=
+if [ "${major_version:-0}" -ge 7 ] && [ -x /usr/sbin/busybox-static ] &&
+   /usr/sbin/busybox-static xxd -r -p </dev/null >/dev/null 2>&1; then
+  xxd_tool=busybox
+elif [ -x /usr/sbin/xxd ] && /usr/sbin/xxd -r -p </dev/null >/dev/null 2>&1; then
+  xxd_tool=separate
+fi
+if [ -z "$xxd_tool" ] && command -v xxd >/dev/null 2>&1 && xxd -r -p </dev/null >/dev/null 2>&1; then
+  xxd_tool=path
+fi
+if [ -z "$xxd_tool" ]; then
+  echo 'nvmesystem: usable xxd unavailable; binary patch skipped' >&2
+  exit 1
+fi
+xxd() {
+  case "$xxd_tool" in
+    busybox) /usr/sbin/busybox-static xxd "$@" ;;
+    separate) /usr/sbin/xxd "$@" ;;
+    path) command xxd "$@" ;;
+  esac
+}
+
 if [ "${1}" = "early" ]; then
   echo "Installing addon nvmesystem - ${1}"
   
@@ -44,6 +69,9 @@ if [ "${1}" = "early" ]; then
     sed "s/4584ed74b7488b4c24083b01/4584ed75b7488b4c24083b01/; s/4584f674b7488b4c24083b01/4584f675b7488b4c24083b01/;" | # P1: [69057,?); P2: [42218,69057);
     xxd -r -p >"${SO_FILE}" 2>/dev/null
   rm -f "${SO_FILE}.tmp"
+  if [ "${NVME_SYSTEM_TEST:-0}" != 1 ] && [ -f ./stability.sh ]; then
+    /bin/sh ./stability.sh || echo 'nvmesystem: stability helper failed; existing behavior retained'
+  fi
 
 elif [ "${1}" = "late" ]; then
   echo "Installing addon nvmesystem - ${1}"

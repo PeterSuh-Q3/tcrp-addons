@@ -22,14 +22,20 @@ models = [
     ("DSM_DS920+_42218.pat", "synology_geminilake_920+", "reject"),
 ]
 
-# The official production-install.sh in the test manifest is pinned to HEAD,
-# not the separate uncommitted production changes in the worktree.
-production = subprocess.check_output(["git", "show", "HEAD:nvmesystem/src/install.sh"], cwd=repo)
 expected_production = next(x["sha256"] for x in json.loads((repo / "nvmesystem-test/recipes/universal.json").read_text())["files"] if x["name"] == "production-install.sh")
+# While preparing a paired production/test change, the matching source can be
+# in the worktree; otherwise use the committed production source.
+production = (repo / "nvmesystem/src/install.sh").read_bytes()
+if hashlib.sha256(production).hexdigest() != expected_production:
+    production = subprocess.check_output(["git", "show", "HEAD:nvmesystem/src/install.sh"], cwd=repo)
 assert hashlib.sha256(production).hexdigest() == expected_production
 
 container_script = r'''set -eu
 mkdir -p /usr/syno/bin /usr/syno/share /etc.defaults /test-addon
+mkdir -p /usr/sbin
+cp /acover-busybox /usr/sbin/busybox-static
+chmod 755 /usr/sbin/busybox-static
+printf 'majorversion="7"\n' > /etc.defaults/VERSION
 cp /fixtures/scemd /usr/syno/bin/scemd
 cp /fixtures/assemble_system_raid.sh /usr/syno/share/assemble_system_raid.sh
 cp /fixtures/get_installable_devices.sh /usr/syno/share/get_installable_devices.sh
@@ -73,7 +79,8 @@ with tempfile.TemporaryDirectory(prefix="nvme-early-integration-") as temporary:
             original = original.replace(pattern, b"\x90" * len(pattern))
         (fixture / "scemd").write_bytes(original)
         build = Path(pat).stem.rsplit("_", 1)[1]
-        result = subprocess.run(["docker", "run", "--rm", "--platform", "linux/amd64", "--network", "none", "-e", f"TEST_MODEL={model}", "-e", f"TEST_MODE={mode}", "-e", f"TEST_BUILD={build}", "-v", f"{fixture}:/fixtures:ro", "-v", f"{addon}:/addon:ro", "alpine:3.21", "sh", "-c", container_script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=120)
+        acover = repo / "acovermissingbin/auxfiles/usr/sbin/busybox-static"
+        result = subprocess.run(["docker", "run", "--rm", "--platform", "linux/amd64", "--network", "none", "-e", f"TEST_MODEL={model}", "-e", f"TEST_MODE={mode}", "-e", f"TEST_BUILD={build}", "-v", f"{fixture}:/fixtures:ro", "-v", f"{addon}:/addon:ro", "-v", f"{acover}:/acover-busybox:ro", "alpine:3.21", "sh", "-c", container_script], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=120)
         assert result.returncode == 0, (pat, result.stdout, result.stderr)
         if mode == "guarded":
             expected = next(x["output_sha256"] for x in audit if x["pat"] == pat)
