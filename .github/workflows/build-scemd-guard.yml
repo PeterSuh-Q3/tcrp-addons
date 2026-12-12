@@ -4,13 +4,24 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: nvmesystem-scemd-guard-main
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+
+      - name: Require the main branch
+        run: |
+          test "$GITHUB_REF" = refs/heads/main || {
+            echo 'Run this publishing workflow on main only.' >&2
+            exit 1
+          }
 
       - name: Check production and test sources match
         run: |
@@ -56,3 +67,23 @@ jobs:
             dist/smoke.log
           if-no-files-found: error
           retention-days: 14
+
+      - name: Update production helper and manifest
+        run: |
+          set -euo pipefail
+          recipe=nvmesystem/recipes/universal.json
+          test "$(jq '[.files[] | select(.name == "scemd-guard")] | length' "$recipe")" -eq 1
+          install -m 0755 dist/scemd-guard nvmesystem/src/scemd-guard
+          hash=$(sha256sum nvmesystem/src/scemd-guard | awk '{print $1}')
+          jq --arg hash "$hash" '(.files[] | select(.name == "scemd-guard") | .sha256) = $hash' "$recipe" > dist/universal.json
+          mv dist/universal.json "$recipe"
+          jq -e --arg hash "$hash" '[.files[] | select(.name == "scemd-guard" and .sha256 == $hash)] | length == 1' "$recipe" >/dev/null
+          git add nvmesystem/src/scemd-guard "$recipe"
+          if git diff --cached --quiet; then
+            echo 'Production helper and manifest are already current.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'build: update nvmesystem scemd guard'
+          git push origin HEAD:main
