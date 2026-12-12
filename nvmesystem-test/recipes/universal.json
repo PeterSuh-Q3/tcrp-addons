@@ -3,7 +3,13 @@
     {
       "name": "install.sh",
       "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/src/install.sh",
-      "sha256": "4d3ab1b8525407ffda55ce0cede23c284cf61746aeeee61070682cab902a15c7",
+      "sha256": "6f2b90b5881e105c6305e3b16784dc16f18e2b3f06d1f0677ce5dd472cbd2a9c",
+      "packed": false
+    },
+    {
+      "name": "scemd-guard",
+      "url": "https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/nvmesystem-test/src/scemd-guard",
+      "sha256": "5bdec13b25e12c509f777986cfdacd847144f9fee25cc447d2bcdc60c58f3060",
       "packed": false
     },
     {
