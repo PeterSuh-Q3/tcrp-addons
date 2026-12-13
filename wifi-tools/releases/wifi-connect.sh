@@ -4,6 +4,8 @@ umask 077
 
 CONFIG=/addons/mshell-wifi.conf
 TOOLS=/exts/wifi-tools/wifi-tools.tgz
+udhcpc_bin=${MSHELL_WIFI_UDHCPC:-/sbin/udhcpc}
+route_file=${MSHELL_WIFI_ROUTE_FILE:-/proc/net/route}
 HAS_CONFIG=0
 [ ! -s "$CONFIG" ] || HAS_CONFIG=1
 mkdir /run/mshell-wifi.lock 2>/dev/null || exit 0
@@ -32,6 +34,20 @@ tools_error=
 
 log() {
     logger -t mshell-wifi "$1" 2>/dev/null || true
+}
+
+dhcp_manager_active() {
+    # udhcpc/dhclient are interface-specific; dhcpcd and network managers may
+    # manage interfaces without naming them in the command line.
+    ps 2>/dev/null | awk -v iface="$iface" '
+        { for (i=1; i<=NF; i++) {
+            cmd=$i; sub(/^.*\//, "", cmd)
+            if (cmd == "dhcpcd" || cmd == "NetworkManager" || cmd == "systemd-networkd") found=1
+            if (cmd == "udhcpc" || cmd == "dhclient") {
+                for (j=i+1; j<=NF; j++)
+                    if ($j == iface || $j == "-i" iface || $j == "--interface=" iface) found=1
+            }
+        }} END {exit !found}'
 }
 
 redact() {
@@ -259,14 +275,33 @@ while [ "$count" -lt 150 ]; do
             fi
             if [ "$state" = COMPLETED ] && [ "$dhcp_attempted" -eq 0 ]; then
                 dhcp_attempted=1
-                # Allow the existing DSM manager a grace period. Never start a
-                # competing DHCP client or change routes/DNS from this worker.
+                # Give an existing network manager time to assign the address.
                 sleep 10
-                if ps 2>/dev/null | grep -E "[u]dhcpc .*\-i[ =]*${iface}([[:space:]]|$)|[d]hcpcd .*${iface}([[:space:]]|$)" >/dev/null; then
+                if ip -4 addr show dev "$iface" 2>/dev/null | awk '$1 == "inet" && $2 !~ /^169\.254\./ {found=1} END {exit !found}'; then
+                    dhcp_status=address-already-present
+                elif dhcp_manager_active; then
                     dhcp_status=existing-client
+                elif [ ! -r "$route_file" ]; then
+                    dhcp_status=route-unavailable
+                    log 'Cannot inspect existing routes; leaving DHCP unchanged.'
+                elif awk -v iface="$iface" 'NR > 1 && $2 == "00000000" && $1 != iface {found=1} END {exit !found}' "$route_file" 2>/dev/null; then
+                    dhcp_status=other-default-route
+                    log "Existing default route on another interface; leaving DHCP unchanged."
+                elif [ -x "$udhcpc_bin" ]; then
+                    # Check immediately before launch to narrow the race with
+                    # a DHCP client started by the system during the grace period.
+                    if dhcp_manager_active; then
+                        dhcp_status=existing-client
+                    elif "$udhcpc_bin" -i "$iface" -p "$runtime/udhcpc.pid" -b >/dev/null 2>&1; then
+                        dhcp_status=started
+                        log "Started DHCP client on $iface."
+                    else
+                        dhcp_status=start-failed
+                        log "Could not start DHCP client on $iface."
+                    fi
                 else
-                    dhcp_status=no-client
-                    log "No DHCP client detected on $iface; leaving network configuration to DSM."
+                    dhcp_status=unavailable
+                    log "No DHCP client or /sbin/udhcpc available for $iface."
                 fi
             fi
             if ! kill -0 "$wpa_pid" 2>/dev/null; then

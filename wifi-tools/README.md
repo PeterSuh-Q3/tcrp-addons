@@ -10,15 +10,28 @@ The passphrase is converted to a derived PSK. That key is still a credential:
 neither user_config.json nor the initrd should be published or shared.
 
 The wifi-tools addon starts an asynchronous worker at rcExit. It waits up to 300 seconds for
-a wireless interface, starts WPA2 authentication, and leaves DHCP, DNS and
-routing to DSM. It does not load drivers or firmware. Those must already be
+a wireless interface, starts WPA2 authentication, and normally leaves DHCP to
+the existing network manager. If authentication succeeds but no address or
+network manager is present, it starts udhcpc; an existing default route on a
+different interface prevents this fallback to protect wired connectivity.
+It does not load drivers or firmware. Those must already be
 present and compatible. WPA3-only, enterprise authentication and open networks
 are not supported by this configuration interface.
 
 The bundled `wpa_cli` checks for WPA authentication completion before the
 worker reports success. Supplicant output is captured without the unsupported
-`-f` option. IPv4 configuration remains the responsibility of the existing
-DSM DHCP client; the worker does not start a competing DHCP client.
+`-f` option. Before starting its DHCP fallback, the worker conservatively checks
+for existing DHCP clients or network managers and does not intentionally start
+a competing client. A simultaneous external start cannot be ruled out.
+
+For DSM 7, the late event also stages a boot service that reconnects Wi-Fi
+after the transition to DSM and requests DHCP through `synonet` after WPA
+authentication. The derived PSK is stored in a root-only configuration file;
+it is not placed in a kernel command line or service command. This DSM-stage
+flow requires validation on the target hardware and has not been enabled for
+DSM 6. See `THIRD-PARTY-NOTICES.md` for the RR wireless attribution.
+An existing IPv4 address, network manager, or default route on another
+interface is preserved; in these cases this service does not request DHCP.
 
 At `rcExit`, the worker now records an early snapshot even if no Wi-Fi config
 is present, then records a final snapshot after the connection attempt. It
@@ -54,9 +67,18 @@ alongside the binary archive; it is not downloaded during normal addon setup.
 
 ## 한국어
 
+DSM 7에서는 `late` 이벤트가 부팅 서비스를 설치해 DSM 진입 후 Wi-Fi를
+재인증하고 인증 성공 시 `synonet`으로 DHCP를 요청합니다. 접속용 파생 PSK는
+root 전용 파일에 저장하며 커널 명령줄이나 서비스 명령에 넣지 않습니다.
+기존 IP·DHCP 관리자 또는 다른 인터페이스의 기본 경로가 있으면 이를 유지하며
+서비스가 DHCP를 새로 요청하지 않습니다.
+DSM 6에는 이 서비스를 적용하지 않습니다. DSM 단계의 실기 검증은 별도로 필요합니다.
+
 메뉴 대신 위 설정 스크립트에서 SSID와 비밀번호를 입력한 뒤 로더를
-재빌드합니다. wifi-tools addon을 설치하면 부팅 시 자동으로 연결을 시작하며 DHCP는 DSM에
-맡깁니다. 무선 드라이버와 펌웨어는 별도로 준비되어 있어야 합니다.
+재빌드합니다. wifi-tools addon은 주니어에서 WPA 인증 후 기존 DHCP 관리자를
+기다립니다. IP와 관리자가 모두 없을 때만 `udhcpc`를 실행하며, 다른 인터페이스의
+기본 경로가 있으면 유선 연결 보호를 위해 실행하지 않습니다. 무선 드라이버와
+펌웨어는 별도로 준비되어 있어야 합니다.
 설정 파일과 initrd에는 접속 가능한 자격정보가 있으므로 공개하지 마세요.
 `rcExit`에서 Wi-Fi 설정 유무와 관계없이 초기 진단을 저장하고, 연결 시도 후
 최종 진단도 저장합니다. 최대 5분 동안 링크 로컬이 아닌 IPv4 주소를 기다립니다.

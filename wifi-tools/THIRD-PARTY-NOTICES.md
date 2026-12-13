@@ -1,5 +1,14 @@
 # Third-party notices for wifi-tools
 
+## RR wireless addon
+
+The DSM reconnect flow was informed by the RR wireless addon, copyright
+(C) 2022 Ing <https://github.com/wjz304>, distributed under the MIT License.
+Source: https://github.com/RROrg/rr-addons/tree/cf9af1553df17220fc2737ba95d897c15b9020a8/wireless
+The MIT license text is reproduced in `licenses/rr-wireless-MIT.txt`.
+MSHELL uses a separate service and protected configuration; it does not copy
+the RR helper verbatim.
+
 This addon distributes third-party x86-64 Linux executables and shared
 libraries. The same archive may be used by Tiny Core Linux-based loader
 environments, Alpine-based loader/build environments, and the Synology DSM

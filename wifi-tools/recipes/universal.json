@@ -1,8 +1,10 @@
 {
   "files": [
-    {"name":"install.sh","url":"https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/wifi-tools/releases/install.sh","sha256":"3ee963e62a0d31314df3df607b5d861f3f86c492676793b2e7f352b06d3c4329","packed":false},
-    {"name":"wifi-connect.sh","url":"https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/wifi-tools/releases/wifi-connect.sh","sha256":"4fa0c5193d55fb7e4751be8264720cfa5de44ff1cce43082601d60bda4d74b52","packed":false},
+    {"name":"install.sh","url":"https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/wifi-tools/releases/install.sh","sha256":"969782fba2c218a9e775f13d4c35dd6dc009bc0cd1cf338c4ae1ccedca165a8c","packed":false},
+    {"name":"wifi-connect.sh","url":"https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/wifi-tools/releases/wifi-connect.sh","sha256":"bf39b8cb945ccfcfc6552d61075aba25f943be3f26cf650f196e9267ca692fba","packed":false},
+    {"name":"wifi-dsm-connect.sh","url":"https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/wifi-tools/releases/wifi-dsm-connect.sh","sha256":"3e94ebedc9ee75daa13d58f775966d4593558a8a70ca642cb9b9172eb369e115","packed":false},
+    {"name":"rr-wireless-MIT.txt","url":"https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/wifi-tools/licenses/rr-wireless-MIT.txt","sha256":"96d7c2936ad30d9ad8f306e12abe77dd28f1f40191ae361f020254eccadeb1a8","packed":false},
     {"name":"wifi-tools.tgz","url":"https://raw.githubusercontent.com/PeterSuh-Q3/tcrp-addons/main/wifi-tools/releases/wifi-tools.tgz","sha256":"e0f47163ee3a0d983c019fffb9b8a9119bc61f3b5a8c3dd24656e5918f67a661","packed":false}
   ],
-  "scripts": {"on_rcExit":"install.sh"}
+  "scripts": {"on_rcExit":"install.sh", "on_os_load":"install.sh"}
 }
